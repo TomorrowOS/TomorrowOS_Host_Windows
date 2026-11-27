@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>TomorrowOS</title>
+    <link rel="stylesheet" href="./host/shell.css" />
+    <script src="./host-config.js"></script>
+  </head>
+  <body>
+    <div id="runtimeSetup">
+      <section class="runtime-card">
+        <p class="runtime-kicker">TomorrowOS</p>
+        <h1 id="runtimeTitle">Screen setup</h1>
+        <p id="runtimeIntro"></p>
+        <label class="runtime-label" for="sourceUrlInput">Runtime address</label>
+        <input id="sourceUrlInput" type="url" autocomplete="off" spellcheck="false" placeholder="https://tmr.sh/runtime" aria-label="Runtime URL" />
+        <div id="appSourceRow">
+          <label class="runtime-label" for="appSourceInput">Application source</label>
+          <input id="appSourceInput" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/menuzen" aria-label="Application source URL" />
+        </div>
+        <p id="sourceError"></p>
+        <div class="runtime-actions">
+          <button type="button" id="sourceSaveBtn">Continue</button>
+          <button type="button" id="sourceBuiltinBtn" class="runtime-secondary">Use built-in player</button>
+        </div>
+        <p class="runtime-hint">Leave the runtime address empty to download https://tmr.sh/runtime. If that download fails, this host starts runtime 1.2.3 from the package. An application source is the folder that serves manifest.json.</p>
+      </section>
+    </div>
+
+    <div id="runtimeStatus" aria-live="polite">
+      <section class="runtime-status-card">
+        <img id="bootLogo" alt="" hidden />
+        <p id="runtimeStatusTitle">Starting</p>
+        <p id="runtimeStatusMessage">Starting…</p>
+        <p id="runtimeStatusDetail"></p>
+        <p id="bootSupport" class="runtime-hint"></p>
+        <p id="bootPairing" class="runtime-hint"></p>
+      </section>
+    </div>
+
+    <iframe id="externalAppFrame" title="Application"></iframe>
+
+    <script src="./host/windows-bridge.js"></script>
+    <script src="./host/platform-windows.js"></script>
+    <script src="./host/windows-host.js"></script>
+    <script src="./host/runtime-manager.js"></script>
+  </body>
+</html>
