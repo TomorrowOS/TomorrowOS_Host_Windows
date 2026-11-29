@@ -166,8 +166,15 @@
     extractArchive(args) {
       return callHost("archive.extract", {
         zipPath: toStoragePath(args?.path),
-        targetDir: toStoragePath(args?.folder) || "downloads/tomorrowos/guest"
-      });
+        targetDir: toStoragePath(args?.folder) || "downloads/tomorrowos/guest",
+        entry: args?.entry || ""
+      }).then((result) => ({
+        // Same shape as the Tizen host. Guest pages cannot open file:// URLs, so the
+        // entry is addressed through the tomorrowos.cache host.
+        rootPath: result.rootPath,
+        entryPath: result.entryPath,
+        entryUrl: fileUrlFor(result.entryPath)
+      }));
     },
     readFile(args) { return callHost("fs.read", { path: toStoragePath(args?.path) }); },
     writeFile(args) { return callHost("fs.write", { path: toStoragePath(args?.path), text: args?.text || "" }); },

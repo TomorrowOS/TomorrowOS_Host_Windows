@@ -295,10 +295,10 @@ internal sealed class BridgeHost
                 return new { ok = true };
 
             case "archive.extract":
-                _storage.ExtractZip(
+                return _storage.ExtractZip(
                     GetString(paramsEl, "zipPath") ?? throw new InvalidOperationException("zipPath required"),
-                    GetString(paramsEl, "targetDir") ?? throw new InvalidOperationException("targetDir required"));
-                return new { ok = true };
+                    GetString(paramsEl, "targetDir") ?? throw new InvalidOperationException("targetDir required"),
+                    GetString(paramsEl, "entry"));
 
             case "packages.install":
                 return await _packages.InstallAsync(

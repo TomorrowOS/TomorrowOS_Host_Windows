@@ -60,11 +60,75 @@ internal sealed class StorageService
 
     public void Mkdir(string pathInput) => Directory.CreateDirectory(ToAbsPath(pathInput));
 
-    public void ExtractZip(string zipRel, string targetRel)
+    /// <summary>
+    /// Extracts a zip under the storage root and locates its entry file, with the same result
+    /// shape as the Tizen host: rootPath and entryPath are storage-relative paths.
+    /// </summary>
+    public object ExtractZip(string zipRel, string targetRel, string? entry)
     {
         var zipAbs = ToAbsPath(zipRel);
         var targetAbs = ToAbsPath(targetRel);
         ExtractZipFile(zipAbs, targetAbs);
+
+        var entryName = (entry ?? string.Empty).Replace('\\', '/').Trim().TrimStart('/');
+        if (string.IsNullOrEmpty(entryName))
+        {
+            entryName = "index.html";
+        }
+
+        if (entryName.Contains("..", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Entry path is not allowed");
+        }
+
+        var entryAbs = Path.Combine(targetAbs, entryName.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(entryAbs))
+        {
+            entryAbs = FindFileByName(targetAbs, Path.GetFileName(entryName), 4)
+                ?? throw new InvalidOperationException("Entry file was not found in the archive");
+        }
+
+        return new
+        {
+            ok = true,
+            rootPath = ToRelPath(targetAbs),
+            entryPath = ToRelPath(entryAbs)
+        };
+    }
+
+    // Files of a folder are checked before its sub-folders, down to maxDepth levels.
+    private static string? FindFileByName(string folder, string fileName, int maxDepth)
+    {
+        foreach (var file in Directory.EnumerateFiles(folder))
+        {
+            if (string.Equals(Path.GetFileName(file), fileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return file;
+            }
+        }
+
+        if (maxDepth <= 0)
+        {
+            return null;
+        }
+
+        foreach (var sub in Directory.EnumerateDirectories(folder))
+        {
+            var found = FindFileByName(sub, fileName, maxDepth - 1);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static string ToRelPath(string absPath)
+    {
+        var root = Path.GetFullPath(AppPaths.StorageRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var full = Path.GetFullPath(absPath);
+        return full.Length <= root.Length ? "" : full[(root.Length + 1)..].Replace('\\', '/');
     }
 
     public static void ExtractZipFile(string zipAbs, string targetAbs)
