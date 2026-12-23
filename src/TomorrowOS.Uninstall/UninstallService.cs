@@ -162,20 +162,124 @@ internal static class UninstallService
             return;
         }
 
+        var fullInstallDir = Path.GetFullPath(installDir)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var self = Environment.ProcessPath ?? "";
-        foreach (var file in Directory.GetFiles(installDir, "*", SearchOption.AllDirectories))
+        var manifestFiles = LoadInstallManifest(fullInstallDir);
+
+        if (manifestFiles != null)
         {
-            if (string.Equals(file, self, StringComparison.OrdinalIgnoreCase)) continue;
-            TryDeleteFile(file);
+            foreach (var rel in manifestFiles)
+            {
+                var candidate = Path.GetFullPath(Path.Combine(fullInstallDir, rel.Replace('/', Path.DirectorySeparatorChar)));
+                if (!candidate.StartsWith(fullInstallDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (string.Equals(candidate, self, StringComparison.OrdinalIgnoreCase)) continue;
+                TryDeleteFile(candidate);
+            }
+        }
+        else
+        {
+            // Fallback for older installs without a manifest: remove only known TomorrowOS files/folders
+            // so unrelated user files in the same directory are never touched.
+            foreach (var file in Directory.EnumerateFiles(fullInstallDir))
+            {
+                if (string.Equals(file, self, StringComparison.OrdinalIgnoreCase)) continue;
+                var name = Path.GetFileName(file);
+                if (name.StartsWith("TomorrowOS.", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "createdump.exe", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "WebView2Loader.dll", StringComparison.OrdinalIgnoreCase))
+                {
+                    TryDeleteFile(file);
+                }
+            }
+
+            foreach (var folder in new[] { "wwwroot", "runtimes" })
+            {
+                DeleteDirectoryBestEffort(Path.Combine(fullInstallDir, folder));
+            }
         }
 
+        RemoveEmptyDirectoriesBottomUp(fullInstallDir);
+
+        // Only remove installDir itself if it is now completely empty.
         try
         {
-            Directory.Delete(installDir, recursive: true);
+            Directory.Delete(fullInstallDir, recursive: false);
         }
         catch
         {
-            // leftover empty folders are harmless
+            // Non-empty (user files present) or still holding the running uninstaller: leave it intact.
+        }
+    }
+
+    private static List<string>? LoadInstallManifest(string fullInstallDir)
+    {
+        try
+        {
+            var manifestPath = Path.Combine(ProgramDataRoot, "install-manifest.json");
+            if (!File.Exists(manifestPath)) return null;
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            if (!doc.RootElement.TryGetProperty("installDir", out var dirEl) || dirEl.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            var recordedDir = Path.GetFullPath(dirEl.GetString() ?? "")
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!string.Equals(recordedDir, fullInstallDir, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            if (!doc.RootElement.TryGetProperty("files", out var filesEl) || filesEl.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            var files = new List<string>();
+            foreach (var item in filesEl.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String)
+                {
+                    var rel = item.GetString();
+                    if (!string.IsNullOrWhiteSpace(rel)) files.Add(rel);
+                }
+            }
+
+            return files;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void RemoveEmptyDirectoriesBottomUp(string root)
+    {
+        try
+        {
+            var dirs = Directory.GetDirectories(root, "*", SearchOption.AllDirectories)
+                .OrderByDescending(d => d.Length);
+            foreach (var dir in dirs)
+            {
+                try
+                {
+                    Directory.Delete(dir, recursive: false);
+                }
+                catch
+                {
+                    // Not empty or locked: keep it.
+                }
+            }
+        }
+        catch
+        {
+            // ignore
         }
     }
 

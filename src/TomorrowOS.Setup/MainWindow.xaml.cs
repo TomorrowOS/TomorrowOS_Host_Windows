@@ -123,7 +123,16 @@ public partial class MainWindow : Window
                     Title = "Choose install location",
                     InitialDirectory = GetString(paramsEl, "path", @"C:\Program Files\TomorrowOS Host")
                 };
-                return dialog.ShowDialog() == true ? dialog.FolderName : null;
+                if (dialog.ShowDialog() != true)
+                {
+                    return null;
+                }
+
+                var picked = dialog.FolderName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var leaf = Path.GetFileName(picked);
+                return string.Equals(leaf, "TomorrowOS Host", StringComparison.OrdinalIgnoreCase)
+                    ? picked
+                    : Path.Combine(picked, "TomorrowOS Host");
             }
 
             case "host.identifyDisplays":

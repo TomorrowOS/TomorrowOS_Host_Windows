@@ -100,8 +100,8 @@ public partial class MainWindow : Window
             ("Restoring Windows settings…", UninstallService.RestoreWindowsSettings),
             ("Removing desktop shortcut…", UninstallService.RemoveDesktopShortcut),
             ("Removing Apps & features entry…", UninstallService.RemoveAppsEntry),
-            ("Removing local data…", UninstallService.RemoveLocalData),
             ("Removing program files…", () => UninstallService.DeleteInstallDir(installDir)),
+            ("Removing local data…", UninstallService.RemoveLocalData),
         };
 
         try
