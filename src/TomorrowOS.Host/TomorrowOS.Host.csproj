@@ -22,7 +22,7 @@
     <None Include="..\..\..\TomorrowOS Runtime\runtime-config.js" Link="wwwroot\bundled-runtime\runtime-config.js" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\TomorrowOS Runtime\manifest.json" Link="wwwroot\bundled-runtime\manifest.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\TomorrowOS Runtime\runtime\**\*" Link="wwwroot\bundled-runtime\runtime\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\..\TomorrowOS Windows\core\**\*" Link="wwwroot\builtin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\builtin\**\*" Link="wwwroot\builtin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

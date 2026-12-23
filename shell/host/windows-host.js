@@ -2,8 +2,8 @@
   const POWER_KEY = "tomorrowos.windows.powerSchedule";
   let powerTimer = null;
 
-  function callHost(method, params) {
-    return root.TomorrowOSWindows.callHost(method, params);
+  function callHost(method, params, onProgress) {
+    return root.TomorrowOSWindows.callHost(method, params, onProgress);
   }
 
   function minutesOfDay(value) {
@@ -116,6 +116,13 @@
         remoteKeys: false
       };
     },
+    // CMS requests made by the host, because WebView2 applies CORS to the page's own.
+    httpProbe(url) {
+      return callHost("http.probe", { url: String(url || "") }).then((result) => result?.ok === true);
+    },
+    httpGetJson(url) {
+      return callHost("http.getJson", { url: String(url || "") }).then((result) => result?.json);
+    },
     reboot() { return callHost("device.reboot", {}); },
     captureScreen() { return callHost("device.captureScreenshot", {}); },
     setPanelMute(muted) { return callHost("display.setMuted", { muted: !!muted }); },
@@ -167,7 +174,7 @@
       return callHost("archive.extract", {
         zipPath: toStoragePath(args?.path),
         targetDir: toStoragePath(args?.folder) || "downloads/tomorrowos/guest",
-        entry: args?.entry || ""
+        entry: args?.entry || "index.html"
       }).then((result) => ({
         // Same shape as the Tizen host. Guest pages cannot open file:// URLs, so the
         // entry is addressed through the tomorrowos.cache host.
@@ -181,6 +188,128 @@
     removeFile(args) { return callHost("fs.remove", { path: toStoragePath(args?.path) }); },
     onRemoteKey() { return function () {}; },
     createAppPlatform() { return root.TomorrowOSRuntime.createWindowsPlatform(); },
+    builtinFiles: (() => {
+      const BUILTIN_ROOT = "downloads/tomorrowos";
+      const BUILTIN_MEDIA_DIR = `${BUILTIN_ROOT}/staging`;
+      const BUILTIN_WIDGET_ROOT = `${BUILTIN_ROOT}/current/widgets`;
+      const activeDownloadIds = new Set();
+      let downloadCounter = 0;
+
+      function safeBuiltinPath(input) {
+        const raw = toStoragePath(input).trim().replace(/\\/g, "/");
+        if (!raw || raw.includes("..")) throw new Error("Builtin file path is not allowed");
+        const relative = raw.replace(/^\/+/, "");
+        const full = relative.startsWith(`${BUILTIN_ROOT}/`) || relative === BUILTIN_ROOT
+          ? relative
+          : `${BUILTIN_ROOT}/${relative}`;
+        if (full !== BUILTIN_ROOT && !full.startsWith(`${BUILTIN_ROOT}/`)) {
+          throw new Error("Builtin file path is not allowed");
+        }
+        return full;
+      }
+
+      function builtinToPlayableUri(localPath) {
+        const value = String(localPath || "");
+        if (/^(file|https?|blob|data):/i.test(value)) return value;
+        const cleaned = value.trim().replace(/\\/g, "/").replace(/^\/+/, "");
+        if (!cleaned) return value;
+        return fileUrlFor(cleaned);
+      }
+
+      return {
+        mediaDir: BUILTIN_MEDIA_DIR,
+        widgetRoot: BUILTIN_WIDGET_ROOT,
+
+        async ensureDir(path) {
+          await callHost("fs.mkdir", { path: safeBuiltinPath(path) });
+        },
+
+        async exists(path) {
+          if (typeof path !== "string" || !path.trim()) return false;
+          try {
+            const entry = await callHost("fs.resolve", { path: safeBuiltinPath(path), mode: "r" });
+            return entry?.exists === true;
+          } catch {
+            return false;
+          }
+        },
+
+        async stat(path) {
+          try {
+            const safe = safeBuiltinPath(path);
+            const entry = await callHost("fs.resolve", { path: safe, mode: "r" });
+            const exists = entry?.exists === true;
+            const resolvedPath = exists && typeof entry?.fullPath === "string" ? entry.fullPath : safe;
+            return {
+              exists,
+              isDirectory: entry?.isDirectory === true,
+              size: Number(entry?.size) || 0,
+              fullPath: exists ? resolvedPath : null,
+              fileUrl: exists ? builtinToPlayableUri(resolvedPath) : null
+            };
+          } catch {
+            return { exists: false, isDirectory: false, size: 0, fullPath: null, fileUrl: null };
+          }
+        },
+
+        findFile(rootPath, name, maxDepth) {
+          return callHost("fs.findFile", {
+            root: safeBuiltinPath(rootPath),
+            name: String(name || ""),
+            depth: Number.isFinite(maxDepth) ? maxDepth : 4
+          }).then((found) => found || null).catch(() => null);
+        },
+
+        async toUrl(path) {
+          return builtinToPlayableUri(safeBuiltinPath(path));
+        },
+
+        toPlayableUri: builtinToPlayableUri,
+
+        async download(args, onProgress) {
+          const url = typeof args?.url === "string" ? args.url.trim() : "";
+          if (!/^https?:\/\//i.test(url)) throw new Error("Download URL must be http(s)");
+          const destination = safeBuiltinPath(args?.destination || BUILTIN_MEDIA_DIR);
+          const fileName = String(args?.fileName || "").trim() || "download.bin";
+          downloadCounter += 1;
+          const id = `builtin_${Date.now()}_${downloadCounter}`;
+          activeDownloadIds.add(id);
+          try {
+            const result = await callHost("download.start", { id, url, destination, fileName }, (progress) => {
+              if (typeof onProgress === "function") {
+                onProgress(Number(progress?.receivedSize) || 0, Number(progress?.totalSize) || 0);
+              }
+            });
+            if (!result?.fullPath) throw new Error("Download finished without a file");
+            return result.fullPath;
+          } finally {
+            activeDownloadIds.delete(id);
+          }
+        },
+
+        cancelDownload() {
+          const ids = Array.from(activeDownloadIds);
+          activeDownloadIds.clear();
+          ids.forEach((id) => {
+            callHost("download.cancel", { id }).catch(() => {});
+          });
+        },
+
+        async extract(archivePath, targetDir) {
+          const safeTarget = safeBuiltinPath(targetDir);
+          await callHost("archive.extract", {
+            zipPath: safeBuiltinPath(archivePath),
+            targetDir: safeTarget,
+            entry: ""
+          });
+          return safeTarget;
+        },
+
+        async readMagicHex() {
+          return null;
+        }
+      };
+    })(),
     openBuiltin() { root.location.replace("builtin/index.html"); }
   };
 })(window);
