@@ -129,10 +129,11 @@ internal static class InstallService
         var installDir = string.IsNullOrWhiteSpace(request.InstallDir) ? DefaultInstallDir : request.InstallDir.Trim();
         request.InstallDir = installDir;
         log?.Invoke("Copying TomorrowOS Host to " + installDir, "info");
-        CopyPublishedFolder(source, installDir);
+        var installedFiles = CopyPublishedFolder(source, installDir);
         log?.Invoke("Writing launcher configuration", "info");
         WriteLauncher(request);
         WriteBuiltinConfig(installDir, request);
+        WriteInstallManifest(installDir, installedFiles);
         WindowsSignage.Apply(request, log);
         RegisterStartup(request, log);
         RegisterUninstallEntry(request, log);
@@ -393,13 +394,14 @@ internal static class InstallService
             "};\n");
     }
 
-    private static void CopyPublishedFolder(string source, string destination)
+    private static List<string> CopyPublishedFolder(string source, string destination)
     {
+        var copied = new List<string>();
         var sourceFull = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var destFull = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (string.Equals(sourceFull, destFull, StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            return copied;
         }
 
         if (destFull.StartsWith(sourceFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -423,15 +425,50 @@ internal static class InstallService
 
             foreach (var file in Directory.EnumerateFiles(sourceFull, "*", SearchOption.AllDirectories))
             {
-                var target = Path.Combine(destFull, Path.GetRelativePath(sourceFull, file));
+                var rel = Path.GetRelativePath(sourceFull, file);
+                var target = Path.Combine(destFull, rel);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target, overwrite: true);
+                copied.Add(rel.Replace('\\', '/'));
             }
         }
         catch (UnauthorizedAccessException)
         {
             throw new InvalidOperationException(
                 "Access denied writing to \"" + destFull + "\". Run TomorrowOS-Windows-Setup.exe as administrator, or choose a folder you can write to.");
+        }
+
+        return copied;
+    }
+
+    private static void WriteInstallManifest(string installDir, List<string> installedFiles)
+    {
+        try
+        {
+            var root = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "TomorrowOSHost");
+            Directory.CreateDirectory(root);
+
+            var files = new HashSet<string>(installedFiles, StringComparer.OrdinalIgnoreCase);
+            if (File.Exists(Path.Combine(installDir, "wwwroot", "builtin", "config.js")))
+            {
+                files.Add("wwwroot/builtin/config.js");
+            }
+
+            var payload = new
+            {
+                installDir = Path.GetFullPath(installDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                files = files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray()
+            };
+
+            File.WriteAllText(
+                Path.Combine(root, "install-manifest.json"),
+                JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch
+        {
+            // best effort; Uninstall still has a safe fallback
         }
     }
 
