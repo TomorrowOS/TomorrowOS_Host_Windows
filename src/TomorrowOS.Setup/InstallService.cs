@@ -181,7 +181,7 @@ internal static class InstallService
         {
             using var key = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\TomorrowOSHost");
             key?.SetValue("DisplayName", "TomorrowOS Host");
-            key?.SetValue("DisplayVersion", "1.0.0");
+            key?.SetValue("DisplayVersion", "1.2.0");
             key?.SetValue("Publisher", "TomorrowOS");
             key?.SetValue("InstallLocation", request.InstallDir);
             key?.SetValue("DisplayIcon", Path.Combine(request.InstallDir, "TomorrowOS.Host.exe"));

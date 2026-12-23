@@ -343,7 +343,7 @@ code { font-family: var(--mono); font-size: 12px; }
           <span class="brandmark__sq" aria-hidden="true">T</span>
           <span class="brandmark__txt">TomorrowOS</span>
         </div>
-        <div class="inst__ver" id="side-ver">Windows Host 1.0.0 · x64</div>
+        <div class="inst__ver" id="side-ver">Windows Host 1.2.0 · x64</div>
         <ol class="steplist" id="inst-steps"></ol>
         <div style="margin-top:auto;font-size:11.5px;color:var(--ink-3)">Apache 2.0 · open source runtime</div>
       </div>
@@ -352,7 +352,7 @@ code { font-family: var(--mono); font-size: 12px; }
           <h2>Install TomorrowOS Windows Host</h2>
           <p class="lede">TomorrowOS Host prepares this Windows device, then starts the runtime you choose. The runtime opens the built-in player or a third-party application.</p>
           <dl class="kv" style="max-width:520px;margin-bottom:18px">
-            <div><dt>Version</dt><dd id="kv-ver">1.0.0</dd></div>
+            <div><dt>Version</dt><dd id="kv-ver">1.2.0</dd></div>
             <div><dt>Install location</dt><dd id="inst-path">C:\Program Files\TomorrowOS Host</dd></div>
             <div><dt>Local cache</dt><dd id="kv-cache">C:\ProgramData\TomorrowOSHost</dd></div>
             <div><dt>Disk required</dt><dd>≈ 500 MB + cache</dd></div>
@@ -1172,8 +1172,8 @@ $('#btn-next').onclick = async () => {
     if (S.displays.length) S.displayId = S.displays.find(d => d.primary)?.id ?? 0;
     $('#inst-path').textContent = S.installDir;
     $('#kv-cache').textContent = boot.cacheDir || $('#kv-cache').textContent;
-    $('#kv-ver').textContent = boot.version || '1.0.0';
-    $('#side-ver').textContent = `Windows Host ${boot.version || '1.0.0'} · x64`;
+    $('#kv-ver').textContent = boot.version || '1.2.0';
+    $('#side-ver').textContent = `Windows Host ${boot.version || '1.2.0'} · x64`;
     fillTimeZones(boot.timeZones || [], boot.currentTimeZoneId || '');
   } catch (err) {
     console.error(err);

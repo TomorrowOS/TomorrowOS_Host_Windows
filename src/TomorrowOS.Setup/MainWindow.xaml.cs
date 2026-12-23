@@ -102,7 +102,7 @@ public partial class MainWindow : Window
             case "host.bootstrap":
                 return new
                 {
-                    version = "1.0.0",
+                    version = "1.2.0",
                     installDir = @"C:\Program Files\TomorrowOS Host",
                     cacheDir = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
