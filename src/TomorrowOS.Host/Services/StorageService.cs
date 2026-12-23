@@ -70,6 +70,7 @@ internal sealed class StorageService
         var targetAbs = ToAbsPath(targetRel);
         ExtractZipFile(zipAbs, targetAbs);
 
+        var hasExplicitEntry = !string.IsNullOrWhiteSpace(entry);
         var entryName = (entry ?? string.Empty).Replace('\\', '/').Trim().TrimStart('/');
         if (string.IsNullOrEmpty(entryName))
         {
@@ -84,16 +85,31 @@ internal sealed class StorageService
         var entryAbs = Path.Combine(targetAbs, entryName.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(entryAbs))
         {
-            entryAbs = FindFileByName(targetAbs, Path.GetFileName(entryName), 4)
-                ?? throw new InvalidOperationException("Entry file was not found in the archive");
+            entryAbs = FindFileByName(targetAbs, Path.GetFileName(entryName), 4);
+            if (entryAbs == null && hasExplicitEntry)
+            {
+                throw new InvalidOperationException("Entry file was not found in the archive");
+            }
         }
 
         return new
         {
             ok = true,
             rootPath = ToRelPath(targetAbs),
-            entryPath = ToRelPath(entryAbs)
+            entryPath = entryAbs != null ? ToRelPath(entryAbs) : ""
         };
+    }
+
+    public string? FindFile(string rootPath, string fileName, int maxDepth)
+    {
+        var abs = ToAbsPath(rootPath);
+        if (!Directory.Exists(abs) || string.IsNullOrWhiteSpace(fileName))
+        {
+            return null;
+        }
+
+        var found = FindFileByName(abs, Path.GetFileName(fileName), Math.Clamp(maxDepth, 0, 8));
+        return found != null ? ToRelPath(found) : null;
     }
 
     // Files of a folder are checked before its sub-folders, down to maxDepth levels.
@@ -210,6 +226,7 @@ internal sealed class StorageService
     private object MakeEntry(string absPath)
     {
         var isDir = Directory.Exists(absPath);
+        var size = !isDir && File.Exists(absPath) ? new FileInfo(absPath).Length : 0L;
         var root = Path.GetFullPath(AppPaths.StorageRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var full = Path.GetFullPath(absPath);
         var rel = full.Length <= root.Length ? "" : full[(root.Length + 1)..].Replace('\\', '/');
@@ -217,6 +234,7 @@ internal sealed class StorageService
         {
             isDirectory = isDir,
             exists = true,
+            size,
             fullPath = rel,
             absPath = full.Replace('\\', '/'),
             name = Path.GetFileName(full)

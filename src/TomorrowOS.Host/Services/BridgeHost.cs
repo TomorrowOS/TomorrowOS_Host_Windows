@@ -221,7 +221,8 @@ internal sealed class BridgeHost
             id = root.TryGetProperty("id", out var idEl) ? idEl.ToString() : null;
             var method = root.TryGetProperty("method", out var methodEl) ? methodEl.GetString() : null;
             var paramsEl = root.TryGetProperty("params", out var p) ? p : default;
-            var result = await DispatchAsync(method, paramsEl);
+            var result = await DispatchAsync(method, paramsEl, (receivedSize, totalSize) =>
+                Post(new { id, progress = new { receivedSize, totalSize } }));
             Post(new { id, ok = true, result });
         }
         catch (Exception ex)
@@ -230,7 +231,7 @@ internal sealed class BridgeHost
         }
     }
 
-    private async Task<object?> DispatchAsync(string? method, JsonElement paramsEl)
+    private async Task<object?> DispatchAsync(string? method, JsonElement paramsEl, Action<long, long> onProgress)
     {
         switch (method)
         {
@@ -268,6 +269,19 @@ internal sealed class BridgeHost
                 _storage.Mkdir(GetString(paramsEl, "path") ?? "");
                 return new { ok = true };
 
+            case "fs.findFile":
+            {
+                var depth = paramsEl.ValueKind == JsonValueKind.Object &&
+                            paramsEl.TryGetProperty("depth", out var depthEl) &&
+                            depthEl.TryGetInt32(out var parsedDepth)
+                    ? parsedDepth
+                    : 4;
+                return _storage.FindFile(
+                    GetString(paramsEl, "root") ?? "",
+                    GetString(paramsEl, "name") ?? "",
+                    depth);
+            }
+
             case "fs.read":
                 return new
                 {
@@ -288,7 +302,8 @@ internal sealed class BridgeHost
                     GetString(paramsEl, "id") ?? Guid.NewGuid().ToString("N"),
                     GetString(paramsEl, "url") ?? throw new InvalidOperationException("url required"),
                     GetString(paramsEl, "destination") ?? "downloads/tomorrowos/staging",
-                    GetString(paramsEl, "fileName") ?? "download.bin");
+                    GetString(paramsEl, "fileName") ?? "download.bin",
+                    onProgress);
 
             case "download.cancel":
                 _downloads.Cancel(GetString(paramsEl, "id") ?? "");

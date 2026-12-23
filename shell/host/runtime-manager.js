@@ -471,7 +471,7 @@
     const params = new URLSearchParams(root.location.search);
     let reopen = false;
     try { reopen = localStorage.getItem(OPEN_SETUP_KEY) === "1"; } catch { reopen = false; }
-    return params.get("runtimeSetup") === "1" || reopen;
+    return params.get("runtimeSetup") === "1" || params.get("setup") === "1" || reopen;
   }
 
   async function loadLauncher() {
