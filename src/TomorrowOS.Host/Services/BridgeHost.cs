@@ -330,10 +330,11 @@ internal sealed class BridgeHost
 
             case "device.captureScreenshot":
             {
+                var orientation = GetString(paramsEl, "orientation") ?? LauncherConfig.Load().Orientation;
                 object? capture = null;
                 await _window.Dispatcher.InvokeAsync(() =>
                 {
-                    capture = _screenshots.CaptureWindow(_window);
+                    capture = _screenshots.CaptureWindow(_window, orientation);
                 });
                 return capture ?? throw new InvalidOperationException("Screenshot failed");
             }
